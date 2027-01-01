@@ -2,12 +2,14 @@
 
 [English](#english) | [中文](#中文)
 
+Scan results / 扫描结果
+
 [<img src="docs/images/data-synchronizer-scan-results.png" alt="DataSynchronizer scan results showing new, modified, and extra files" width="600">](docs/images/data-synchronizer-scan-results.png)
 
 <a name="english"></a>
 ## Data Synchronizer
 
-A small PySide6 desktop tool for one-way file synchronization. It compares source and target paths, shows the differences, then copies new or modified files after confirmation.
+A desktop tool with a Rust engine and Qt 6.12.0 Widgets (C++17 via CXX) for one-way file synchronization. It compares source and target paths, shows the differences, then copies new or modified files after confirmation.
 
 ## Features
 
@@ -26,29 +28,30 @@ A small PySide6 desktop tool for one-way file synchronization. It compares sourc
 - Right-click tree items to open them, reveal their location, or ignore them
 - Confirm before closing the window while scanning or synchronizing
 
-## Requirements
+## Windows release
 
-| Dependency | Version |
-|---|---|
-| Python | >= 3.10 |
-| PySide6 | 6.12.0 |
-| xxhash | >= 3.0 |
-| pathspec | >= 0.12, < 2 |
+Extract the entire [release ZIP](https://github.com/SntDan/DataSynchronizer/releases/latest) into a writable folder and run `DataSynchronizer.exe`. The build tools below are only needed to compile from source.
 
-## Usage
+## Build from source
 
-```bash
-python -m pip install -r requirements.txt
-python main.py
+Install stable Rust (MSVC x64), Visual Studio 2022 C++ Build Tools, the Windows SDK and Qt 6.12.0 MSVC x64. Set `QT_ROOT` to the Qt directory containing `bin`, `include` and `lib`, or use `.qt` in this repository.
+
+## Build and run
+
+```powershell
+.\build-qt.ps1
+.\dist\DataSynchronizer.exe
 ```
+
+Keep the three Qt DLLs and the `platforms` and `styles` folders beside the EXE. Settings, ignore rules and snapshots are read from `config.json`, `.syncignore` and `sync_snapshot.db` in the executable directory.
 
 1. Edit `config.json` to define directory pairs.
 2. Start the app. Each pair is shown as one row.
-3. Use **Edit**, **Add Grp**, or **Del Grp** for temporary changes in the current run.
+3. Use **Choose**, **Add Grp**, or **Del Grp** for temporary changes in the current run.
 4. Click **1. Scan** to compare active pairs.
 5. Click **2. Sync** to copy confirmed changes.
 
-Temporary path changes do not write back to `config.json` automatically. Click **Save Groups** at the lower right to save all current path pairs, including file/directory target types. Language, content verification and mirror options are in **Settings**, beside **Add Grp**, and are saved when you click **Apply**, which also closes Settings. **Cancel** discards changes and closes Settings. The current filename appears between the synchronization status and transfer speed, with long names truncated on the right using `...` (hover for the full name). With parallel copies, it shows one active file. Both filename and speed refresh every half second without additional disk reads and are hidden when idle.
+Temporary path changes do not write back to `config.json` automatically. Click **Save Groups** at the lower right to save all current path pairs, including file/directory target types. Language, content verification and mirror options are in **Settings**, beside **Add Grp**, and are saved when you click **Apply**, which also closes Settings. **Cancel** discards changes and closes Settings. The current filename appears between the synchronization status and transfer speed, with long names truncated on the right using an ellipsis (hover for the full name). With parallel copies, it shows one active file. Both filename and speed refresh every half second without additional disk reads and are hidden when idle.
 
 ## Configuration
 
@@ -95,7 +98,7 @@ Content verification is off by default, using the original fast scan based on si
 
 Read-only target files with content changes appear as `[MODIFIED]` and can be updated. The original target stays read-only during copying; its read-only flag is cleared only immediately before replacing it with the complete staged file. The replacement follows the existing source-attribute rules. If replacement fails or is cancelled, the original target's read-only flag is restored. Actual access-denied errors are still reported, and read-only sources remain readable and copyable. Read-only mirror extras appear as `[READ_ONLY]` and are preserved without deletion.
 
-`.syncignore` lives beside `main.py` (or the packaged executable) and is created with default system-file exclusions if missing. Rules apply to paths relative to **each** source/target pair, on both sides. It supports gitignore syntax: comments (`#`), wildcards (`*.tmp`, `**/logs/`), root anchoring (`/report.txt`), directories (`cache/`), and exceptions (`!keep.tmp`). Windows matching is case insensitive. To include a file inside an ignored directory, first unignore the directory itself. For a single-file pair, rules match the original source filename, even if the target is renamed.
+`.syncignore` lives beside `config.json` and is created with default system-file exclusions if missing. Rules apply to paths relative to **each** source/target pair, on both sides. It supports gitignore syntax: comments (`#`), wildcards (`*.tmp`, `**/logs/`), root anchoring (`/report.txt`), directories (`cache/`), and exceptions (`!keep.tmp`). Windows matching is case insensitive. To include a file inside an ignored directory, first unignore the directory itself. For a single-file pair, rules match the original source filename, even if the target is renamed.
 
 Rules before any scope header, or under `# @global`, apply to all pairs. Global exclusions are skipped without appearing in scan results, ignored totals or checked-file counts. The default system-file rules are global. A `# @pair {...}` header binds the following rules to the specified source, target and target type. Changing either path selects another scope; returning to the original pair restores its rules. Pair rules cannot override global exclusions.
 
@@ -119,7 +122,7 @@ Closing the window during a scan, synchronization preparation or synchronization
 
 The default ignore file is restored at startup if it has been deleted. Directory junctions and symbolic links are preserved without traversing them. A source read error stops the scan and prevents synchronizing partial results. Interrupted copies only resume after verifying that the target matches the source prefix; copy and snapshot errors are reported instead of showing success.
 
-Files are staged in the target folder and replaced only after a complete copy and change checks. Cancellation or read errors preserve the existing target. Staging needs temporary space for the complete file. Windows uses native `CopyFileEx` with cancellation for files of at least 1 MiB and files with named data streams. Small files with only a main stream, unsupported operations and other platforms use buffered copying. Copying no longer computes an unused historical hash. The xxHash content-scan option still compares both current files in full. Configuration and ignore-file updates also use atomic replacement.
+Files are staged in the target folder and replaced only after a complete copy and change checks. Cancellation or read errors preserve the existing target. Staging needs temporary space for the complete file. Windows uses native `CopyFileEx` with cancellation for files of at least 1 MiB and files with named data streams. Small files with only a main stream, unsupported operations on verified single-stream files and other platforms use buffered copying. Copying no longer computes an unused historical hash. The xxHash content-scan option still compares both current files in full. Configuration and ignore-file updates also use atomic replacement.
 
 Files of at least 64 MiB can retain incomplete copies in a reserved `.ds-sync/` directory beside the destination file. A later run checks the source and target identities, verifies the existing prefix against the source, and writes only the remaining data. A changed source/target restarts the copy; damaged or preallocated tails are never trusted. Internal state is hidden from scans and protected from mirror deletion independently of `.syncignore`. Removing it manually discards resume progress without changing the actual destination file. Files with Windows named data streams, or storage that cannot enumerate them, use a full native copy to preserve those streams.
 
@@ -129,31 +132,31 @@ Mirror mode deletes `[EXTRA]` and `[EXTRA_DIR]` items from the target. Keep it o
 
 An individual source file can target either a folder or a specific file. When targeting a folder, the original filename is used; when targeting a file, that exact path and filename are used. Mirror mode never removes unrelated files from the target folder. A source folder cannot target one individual file.
 
-## Project Structure
+## Project structure
 
+| Rust module | Responsibility |
+|---|---|
+| `src/main.rs`, `src/bridge.rs`, `src/tree.rs`, `src/text.rs` | Task lifecycle, result tree and translations |
+| `ui/`, `build.rs` | Qt Widgets, item model and CXX build |
+| `src/lib.rs`, `config.rs`, `paths.rs` | Shared state, atomic settings, cancellable validation |
+| `src/scan.rs`, `rules.rs`, `snapshot.rs` | Comparison, exclusions and SQLite migration |
+| `src/transfer.rs`, `windows.rs` | Parallel staged copies, resume, mirror removal and Win32 calls |
+
+## Checks and build
+
+Use `cargo test --locked --no-default-features --lib` for the sync engine alone.
+
+```powershell
+cargo fmt --check
+cargo check --locked --all-targets
+$qt = if ($env:QT_ROOT) { $env:QT_ROOT } else { "$PWD\.qt" }
+$env:PATH = "$qt\bin;$env:PATH"
+$env:QT_PLUGIN_PATH = "$qt\plugins"
+cargo test --locked --features ui-tests --lib --bins
+.\build-qt.ps1
 ```
-.
-├── main.py           # UI and application entry point
-├── core_scanner.py   # Directory scanner and diff engine
-├── copy_manager.py   # Copy/delete engine with resume support
-├── file_transfer.py  # Native Windows copying and resumable-file ownership
-├── ui_model.py       # Qt model for the diff tree
-├── ignore_rules.py   # Gitignore-style matching and persistent rules
-├── storage.py        # Atomic configuration and ignore-file writes
-├── .syncignore       # Editable scan/sync exclusions
-├── config.json       # User configuration
-└── sync_snapshot.db  # Generated snapshot database
-```
 
-## Build
-
-Use the same Python environment to install dependencies and build the executable.
-PySide6 6.12.0 with the Windows frame workaround was verified by moving the window between 100% and 175% scale monitors.
-
-```bash
-python -m pip install -r requirements.txt pyinstaller
-python -m PyInstaller --noconfirm --clean DataSynchronizer.spec
-```
+Run `.\build-qt.ps1 -ReleaseZip` to create `dist/DataSynchronizer-windows-x64.zip` for GitHub Releases. The ZIP excludes local settings, rules and snapshots. Before using mirror mode, review the listed extras. Failed copies block deletion. Only scanned entries are removed, with empty directories removed last.
 
 ## License
 
@@ -164,7 +167,7 @@ python -m PyInstaller --noconfirm --clean DataSynchronizer.spec
 <a name="中文"></a>
 ## Data Synchronizer
 
-一个基于 PySide6 的轻量文件同步工具。它会比较源路径和目标路径，先显示差异，确认后再复制新增或修改的文件。
+一个基于 Rust 核心和 Qt 6.12.0 Widgets（通过 CXX 连接 C++17）的桌面文件同步工具。它会比较源路径和目标路径，先显示差异，确认后再复制新增或修改的文件。
 
 ## 功能
 
@@ -183,29 +186,30 @@ python -m PyInstaller --noconfirm --clean DataSynchronizer.spec
 - 树状列表右键可打开文件、定位文件和添加忽略规则
 - 扫描或同步过程中关闭窗口需要确认
 
-## 运行要求
+## Windows 发布版
 
-| 依赖 | 版本 |
-|---|---|
-| Python | >= 3.10 |
-| PySide6 | 6.12.0 |
-| xxhash | >= 3.0 |
-| pathspec | >= 0.12, < 2 |
+将 [Release 压缩包](https://github.com/SntDan/DataSynchronizer/releases/latest) 完整解压到可写目录，运行 `DataSynchronizer.exe`。仅从源码构建时需要以下开发工具。
 
-## 使用方法
+## 从源码构建
 
-```bash
-python -m pip install -r requirements.txt
-python main.py
+安装 Rust 稳定版（MSVC x64）、Visual Studio 2022 C++ 生成工具、Windows SDK 和 Qt 6.12.0 MSVC x64。将 `QT_ROOT` 指向含有 `bin`、`include` 和 `lib` 的 Qt 目录，或安装到项目下的 `.qt`。
+
+## 构建与运行
+
+```powershell
+.\build-qt.ps1
+.\dist\DataSynchronizer.exe
 ```
+
+将三个 Qt DLL、`platforms` 和 `styles` 目录保留在 EXE 旁边。程序在 EXE 所在目录读写 `config.json`、`.syncignore` 和 `sync_snapshot.db`，升级时请保留这三个文件。
 
 1. 修改 `config.json`，写入目录组。
 2. 启动程序，每组目录会显示为一行。
-3. 使用「更改」「添加组」「删除组」临时调整本次任务。
+3. 使用「选择」「添加组」「删除组」临时调整本次任务。
 4. 点击「1. 扫描差异」查看结果。
 5. 点击「2. 开始同步」确认后执行复制。
 
-路径组的临时调整不会自动写回 `config.json`。点击右下角的「保存组」，即可保存当前所有路径组（包括目标为文件或目录的类型）。语言、内容校验和删除多余文件选项集中在「添加组」左侧的「设置」中，点击左侧「应用」保存并关闭窗口；右侧「取消」放弃修改并关闭窗口。同步状态右侧、速度左侧显示当前文件名，过长时右端显示 `...`，悬停可查看完整名称；多线程复制时显示其中一个正在处理的文件。文件名和速度共用半秒刷新，不增加磁盘读取，空闲时隐藏。
+路径组的临时调整不会自动写回 `config.json`。点击右下角的「保存组」，即可保存当前所有路径组（包括目标为文件或目录的类型）。语言、内容校验和删除多余文件选项集中在「添加组」左侧的「设置」中，点击左侧「应用」保存并关闭窗口；右侧「取消」放弃修改并关闭窗口。同步状态右侧、速度左侧显示当前文件名，过长时右端显示省略号，悬停可查看完整名称；多线程复制时显示其中一个正在处理的文件。文件名和速度共用半秒刷新，不增加磁盘读取，空闲时隐藏。
 
 ## 配置文件
 
@@ -252,7 +256,7 @@ python main.py
 
 需要更新内容的只读目标文件显示为 `[MODIFIED]`，可以正常同步。复制期间原目标保持只读，仅在完整临时文件即将替换目标时解除只读；替换后的文件沿用既有的源文件属性规则。替换失败或取消时，会恢复原目标的只读属性。真正的访问权限不足仍会报错，源文件只读不影响读取和复制。镜像模式中的只读多余文件仍标记为 `[READ_ONLY]`，保留而不删除。
 
-`.syncignore` 位于 `main.py`（打包后为可执行文件）的同级目录；文件不存在时，会自动创建并写入默认系统文件忽略规则。规则相对于**每组**源路径和目标路径的根目录，对两端均生效。支持 gitignore 风格的注释（`#`）、通配符（`*.tmp`、`**/logs/`）、根路径匹配（`/report.txt`）、目录规则（`cache/`）和例外（`!keep.tmp`）。Windows 下匹配不区分大小写。若要保留被忽略目录内某个文件参与同步，需先取消对该目录本身的忽略。单文件组按源文件的原始文件名匹配，目标重命名不影响规则。
+`.syncignore` 位于 `config.json` 的同级目录；文件不存在时，会自动创建并写入默认系统文件忽略规则。规则相对于**每组**源路径和目标路径的根目录，对两端均生效。支持 gitignore 风格的注释（`#`）、通配符（`*.tmp`、`**/logs/`）、根路径匹配（`/report.txt`）、目录规则（`cache/`）和例外（`!keep.tmp`）。Windows 下匹配不区分大小写。若要保留被忽略目录内某个文件参与同步，需先取消对该目录本身的忽略。单文件组按源文件的原始文件名匹配，目标重命名不影响规则。
 
 文件开头未指定作用域的规则，以及 `# @global` 下面的规则，对所有路径组生效。全局忽略项直接跳过，不出现在扫描列表中，也不计入忽略数量或已检查文件数；默认的系统文件规则属于全局规则。`# @pair {...}` 下的规则绑定指定的源路径、目标路径和目标类型。源或目标改变时切换到另一作用域，切回原路径组时仍可使用原规则。路径组规则不能覆盖全局忽略。
 
@@ -276,7 +280,7 @@ Thumbs.db
 
 忽略文件被删除后，下次启动会恢复默认文件。目录联接和符号链接会保留且不继续遍历。读取源目录出错时，中止扫描并禁止同步残缺结果。断点续传前会核对已有内容与源文件是否一致；复制和快照写入失败会明确提示，不会显示同步成功。
 
-文件先在目标文件夹中完整生成，通过变化检查后再替换原文件。取消或读取失败会保留原目标，因此需要容纳完整文件的临时空间。Windows 对至少 1 MiB 的文件，以及带附加数据流的文件，使用支持取消的原生 `CopyFileEx`；仅有主数据流的小文件、原生操作不受支持时，以及其他平台上，采用缓冲复制。复制时不再计算未被使用的历史哈希；内容校验选项仍完整读取两端文件进行 xxHash 比较。配置和忽略文件也采用原子替换保存。
+文件先在目标文件夹中完整生成，通过变化检查后再替换原文件。取消或读取失败会保留原目标，因此需要容纳完整文件的临时空间。Windows 对至少 1 MiB 的文件，以及带附加数据流的文件，使用支持取消的原生 `CopyFileEx`；仅有主数据流的小文件、确认只有主数据流但原生复制不受支持的文件，以及其他平台上，采用缓冲复制。复制时不再计算未被使用的历史哈希；内容校验选项仍完整读取两端文件进行 xxHash 比较。配置和忽略文件也采用原子替换保存。
 
 至少 64 MiB 的文件可以将未完成内容保存在目标文件旁的专用 `.ds-sync/` 目录中。下次同步会检查源和目标的身份，并逐块验证已有前缀，仅继续写入剩余部分。源或目标发生变化时重新复制；损坏内容和预分配的尾部不会被直接当作已完成数据。内部状态独立于 `.syncignore`，始终从扫描中隐藏并防止被镜像删除。手动删除该目录只会清除续传进度，不会改变实际目标文件。带 Windows 附加数据流的文件，或无法枚举数据流的存储，使用完整原生复制来保留这些内容。
 
@@ -288,29 +292,29 @@ Thumbs.db
 
 ## 项目结构
 
-```
-.
-├── main.py           # 界面和程序入口
-├── core_scanner.py   # 目录扫描和差异比较
-├── copy_manager.py   # 复制和删除逻辑，支持续传
-├── file_transfer.py  # Windows 原生复制和续传文件的独占保护
-├── ui_model.py       # 差异树的 Qt 数据模型
-├── ignore_rules.py   # Gitignore 风格匹配和忽略规则保存
-├── storage.py        # 配置和忽略文件的原子保存
-├── .syncignore       # 可编辑的扫描和同步忽略规则
-├── config.json       # 用户配置
-└── sync_snapshot.db  # 自动生成的快照数据库
+| Rust 模块 | 职责 |
+|---|---|
+| `src/main.rs`、`src/bridge.rs`、`src/tree.rs`、`src/text.rs` | 后台任务、差异树和双语文案 |
+| `ui/`、`build.rs` | Qt Widgets 界面、数据模型和 CXX 编译配置 |
+| `src/lib.rs`、`config.rs`、`paths.rs` | 共享状态、配置原子保存和可取消路径校验 |
+| `src/scan.rs`、`rules.rs`、`snapshot.rs` | 文件比较、忽略规则和 SQLite 迁移 |
+| `src/transfer.rs`、`windows.rs` | 并发复制、断点续传、镜像删除和 Windows 原生接口 |
+
+## 检查与构建
+
+可使用 `cargo test --locked --no-default-features --lib` 单独测试同步核心，无需编译桌面组件。
+
+```powershell
+cargo fmt --check
+cargo check --locked --all-targets
+$qt = if ($env:QT_ROOT) { $env:QT_ROOT } else { "$PWD\.qt" }
+$env:PATH = "$qt\bin;$env:PATH"
+$env:QT_PLUGIN_PATH = "$qt\plugins"
+cargo test --locked --features ui-tests --lib --bins
+.\build-qt.ps1
 ```
 
-## 打包
-
-请在同一个 Python 环境中安装依赖并打包。
-PySide6 6.12.0 配合 Windows 窗口 frame 修复，已通过 100% 与 175% 缩放屏幕之间的手动拖动验证。
-
-```bash
-python -m pip install -r requirements.txt pyinstaller
-python -m PyInstaller --noconfirm --clean DataSynchronizer.spec
-```
+运行 `.\build-qt.ps1 -ReleaseZip` 生成 `dist/DataSynchronizer-windows-x64.zip`。发布时只上传此 ZIP，避免泄露本地配置、忽略规则和快照。镜像模式只处理扫描列出的项目。复制失败时跳过删除，目录仅在内容清空后移除。
 
 ## 许可
 
